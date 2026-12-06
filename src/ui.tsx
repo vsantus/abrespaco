@@ -2,7 +2,8 @@ import React, {useEffect,useMemo,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/press-start-2p/latin-400.css';
 import './ui.css';
-import broomChibi from './assets/chibi-varrendo.webp';
+import broomLeft from './assets/chibi-varrendo.webp';
+import broomRight from './assets/chibi-varrendo-direita.webp';
 import type {Diagnostic} from './diagnostic';
 
 type Item={id:number,parent:number|null,name:string,rel:string,bytes:number,kind:'file'|'folder',candidate:boolean};
@@ -29,10 +30,10 @@ function errorText(e:unknown){return e instanceof Error?e.message:String(e)}
 const tabs=['Explorar','Limpar','Desinstalar','Diagnóstico'] as const;
 type Tab=typeof tabs[number];
 
-function SweepMascot(){
- return <div className="sweep-mascot" aria-hidden="true">
-  <img src={broomChibi} alt="" draggable={false}/>
-  <span className="sweep-dust"/>
+function SweepMascot({active}:{active:boolean}){
+ return <div className="sweep-mascot" aria-hidden="true" hidden={!active}>
+  <img className="sweep-left" src={broomLeft} alt="" draggable={false}/>
+  <img className="sweep-right" src={broomRight} alt="" draggable={false}/>
  </div>;
 }
 
@@ -82,7 +83,7 @@ function App(){
   }finally{setWorking(false);setSweep(null)}
  }
  return <main className={sweep?'is-sweeping':undefined}>
-  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.3</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.3.1</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
    <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?(sweep==='scan'?'Analisando…':'Escolhendo pasta…'):'Escolher pasta'}</button>
   </header>
   <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
@@ -114,7 +115,7 @@ function App(){
     </>}
    </>}
   </section>
-  {sweep&&<SweepMascot/>}
+  <SweepMascot active={sweep!==null}/>
  </main>
 }
 const percentage=(value:number|null)=>value===null?'Sem dados':number.format(value)+'%';
