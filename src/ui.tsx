@@ -7,7 +7,7 @@ import broomLeft from './assets/chibi-varrendo.webp';
 import broomRight from './assets/chibi-varrendo-direita.webp';
 import type {Diagnostic} from './diagnostic';
 
-type Item={id:number,parent:number|null,name:string,rel:string,bytes:number,kind:'file'|'folder',candidate:boolean};
+type Item={id:number,parent:number|null,name:string,rel:string,bytes:number,sizeStatus:'pending'|'partial'|'complete',kind:'file'|'folder',candidate:boolean};
 type Scan={root:string,entries:Item[],skipped:number,partial:boolean,cancelled:boolean};
 type Installed={name:string,publisher:string,version:string};
 type SweepOperation='scan'|'diagnosis'|'cleanup';
@@ -17,6 +17,7 @@ interface Bridge{
  scan:()=>Promise<Scan|null>; stop:()=>Promise<void>; reveal:(id:number)=>Promise<void>;
  trash:(id:number)=>Promise<boolean>; apps:()=>Promise<Installed[]>; settings:()=>Promise<void>;
  onOperationStarted:(cb:(op:SweepOperation)=>void)=>()=>void;
+ onScanPreview:(cb:(data:Scan)=>void)=>()=>void;
  onProgress:(cb:(count:number)=>void)=>()=>void;
  diagnose:()=>Promise<Diagnostic>; stopDiagnosis:()=>Promise<void>;
  startup:()=>Promise<Array<{name:string;location:string}>>;
@@ -29,6 +30,13 @@ function bytes(n:number){
  const i=n<1024?0:Math.min(4,Math.floor(Math.log(n)/Math.log(1024)));
  return number.format(n/1024**i)+' '+['B','KiB','MiB','GiB','TiB'][i];
 }
+function sizeLabel(item:Item|undefined,scanning:boolean){
+ if(item?.sizeStatus==='complete')return bytes(item.bytes);
+ if(scanning)return 'Calculando…';
+ if(item?.sizeStatus==='partial')return item.bytes>0?bytes(item.bytes)+' (parcial)':'Parcial, sem total';
+ return 'Não calculado';
+}
+const PAGE_SIZE=350;
 function errorText(e:unknown){return e instanceof Error?e.message:String(e)}
 const tabs=['Explorar','Limpar','Desinstalar','Diagnóstico'] as const;
 type Tab=typeof tabs[number];
@@ -43,6 +51,7 @@ function SweepMascot({active}:{active:boolean}){
 function App(){
  const api=window.abre;
  const [tab,mode]=useState<Tab>('Explorar'),[data,setData]=useState<Scan|null>(null);
+ const [page,setPage]=useState(0);
  const [folder,setFolder]=useState(0),[query,setQuery]=useState('');
  const [busy,setBusy]=useState(false),[working,setWorking]=useState(false),[progress,setProgress]=useState(0);
  const [apps,setApps]=useState<Installed[]>([]),[appsLoaded,setAppsLoaded]=useState(false);
@@ -66,8 +75,12 @@ function App(){
   const timer=window.setInterval(()=>void check(),30*60_000);
   return ()=>{active=false;window.clearInterval(timer)};
  },[api]);
+ useEffect(()=>api.onScanPreview(next=>{setData(next);setFolder(0);setQuery('');setPage(0)}),[api]);
  useEffect(()=>api.onProgress(setProgress),[api]);
- useEffect(()=>api.onOperationStarted(setSweep),[api]);
+ useEffect(()=>api.onOperationStarted(operation=>{
+  setSweep(operation);
+  if(operation==='scan'){setData(null);setFolder(0);setQuery('');setPage(0)}
+ }),[api]);
  function diagnosisBusy(active:boolean){
   setWorking(active);
   if(!active)setSweep(null);
@@ -88,7 +101,7 @@ function App(){
   setBusy(true);setProgress(0);tell('');
   try {
    const next=await api.scan();
-   if(next){setData(next);setFolder(0);setQuery('');if(tab==='Desinstalar') mode('Explorar');}
+   if(next){setData(next);if(tab==='Desinstalar') mode('Explorar');}
   }catch(e){tell(errorText(e),true)}
   finally {setBusy(false);setSweep(null)}
  }
@@ -102,13 +115,17 @@ function App(){
  }
  const rows=useMemo(()=>{
   const all=data?.entries??[], q=query.trim().toLocaleLowerCase();
-  if(tab==='Limpar')return all.filter(x=>x.candidate&&(!q||x.rel.toLocaleLowerCase().includes(q))).sort((a,b)=>b.bytes-a.bytes);
-  return all.filter(x=>x.id!==0&&(q?x.name.toLocaleLowerCase().includes(q):x.parent===folder)).sort((a,b)=>b.bytes-a.bytes);
+  const bySize=(a:Item,b:Item)=>Number(a.sizeStatus==='pending')-Number(b.sizeStatus==='pending')||b.bytes-a.bytes||a.name.localeCompare(b.name);
+  if(tab==='Limpar')return all.filter(x=>x.candidate&&(!q||x.rel.toLocaleLowerCase().includes(q))).sort(bySize);
+  return all.filter(x=>x.id!==0&&(q?x.name.toLocaleLowerCase().includes(q):x.parent===folder)).sort(bySize);
  },[data,folder,query,tab]);
+ const pageCount=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
+ const visiblePage=Math.min(page,pageCount-1);
  const resultList=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>{
   if(resultList.current)resultList.current.scrollTop=0;
- },[data,folder,query,tab]);
+ },[data?.root,folder,query,tab,visiblePage]);
+ useLayoutEffect(()=>setPage(0),[data?.root,folder,query,tab]);
  const filteredApps=apps.filter(a=>a.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
  const current=data?.entries[folder];
  async function trash(id:number){
@@ -118,7 +135,7 @@ function App(){
   }finally{setWorking(false);setSweep(null)}
  }
  return <main className={sweep?'is-sweeping':undefined}>
-  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.6</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.7</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
    <div className="header-actions">
     {update&&<button className="update-button" title={'Versão '+update.version+' disponível'} onClick={()=>void applyUpdate()} disabled={busy||working||installing}>
      <span className="update-arrow" aria-hidden="true"/>{installing?'Preparando…':'Update'}
@@ -128,7 +145,7 @@ function App(){
   </header>
   <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working||installing}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
   <section>
-   {sweep==='scan'&&<div className="notice" role="status">Varredura ativa · {number.format(progress)} itens encontrados. <button onClick={()=>void perform(()=>api.stop())}>Parar</button></div>}
+   {sweep==='scan'&&<div className="notice" role="status">Varredura ativa · {number.format(progress)} itens verificados. <button onClick={()=>void perform(()=>api.stop())}>Parar</button></div>}
    {sweep==='cleanup'&&<p className="notice" role="status">Movendo pasta para a Lixeira…</p>}
    {note&&<div className={'notice '+(error?'error':'')} role={error?'alert':'status'}>{note}</div>}
    {tab==='Diagnóstico'?<DiagnosticPanel api={api} onBusy={diagnosisBusy}/>:tab==='Desinstalar'?<>
@@ -141,18 +158,24 @@ function App(){
     <h1>{tab==='Explorar'?'Mapa de armazenamento':'Limpeza revisável'}</h1>
     {tab==='Limpar'&&<p>Requer uma varredura completa da pasta selecionada. Apenas <code>.next</code> de projetos Node e <code>node_modules</code> com lockfile. O tamanho é estimado; o espaço só é recuperado quando a Lixeira é esvaziada.</p>}
     {!data?<div className="empty"><div className="empty-art" aria-hidden="true"><span/><span/><span/><span/><span/></div><strong>Pronto para varrer</strong><p>Escolha uma pasta pra ver onde o espaço está indo. A análise não apaga nada.</p></div>:<>
-     <div className="summary"><strong>{bytes(data.entries[0]?.bytes??0)}</strong><span>{data.root}</span><small>{number.format(data.entries.length-1)} itens indexados</small></div>
-     {(data.partial||data.skipped>0)&&<p className="notice">Os totais podem estar incompletos. {data.cancelled?'Varredura interrompida. ':data.partial?'Limite de análise atingido. ':''}{data.skipped>0?number.format(data.skipped)+' itens inacessíveis ou links ignorados.':''}</p>}
+     <div className="summary"><strong>{sizeLabel(data.entries[0],sweep==='scan')}</strong><span>{data.root}</span><small>{number.format(data.entries.length-1)} itens indexados</small></div>
+     {(data.partial||data.skipped>0)&&<p className="notice">Os totais podem estar incompletos. {data.cancelled?'Varredura interrompida. ':data.partial?'Alguns itens não puderam ser medidos ou o limite de análise foi atingido. ':''}{data.skipped>0?number.format(data.skipped)+' itens inacessíveis ou links ignorados.':''}</p>}
      <label>{tab==='Explorar'?'Buscar arquivos e pastas':'Filtrar pastas candidatas'}<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Digite um nome…"/></label>
      {tab==='Explorar'&&!query&&folder!==0&&<div className="crumb"><button onClick={()=>setFolder(current?.parent??0)}>↑ Voltar</button> {current?.rel}</div>}
-     <div className="list result-list" ref={resultList} role="region" aria-label={tab==='Explorar'?'Arquivos e pastas encontrados':'Pastas candidatas à limpeza'} tabIndex={rows.length?0:undefined}>{rows.slice(0,350).map(x=><div className="row" key={x.id}><div className="file">
-      {tab==='Explorar'&&x.kind==='folder'?<button className="link" onClick={()=>{setFolder(x.id);setQuery('')}}>{x.name}</button>:<strong>{x.name}</strong>}
-      <div className="muted">{x.rel}</div></div><span className="size">{bytes(x.bytes)}</span>
+     {tab==='Explorar'&&!query&&folder!==0&&current?.sizeStatus!=='complete'&&
+      <p className="notice">Conteúdo incompleto. Para ver tudo aqui, escolha esta pasta para uma nova análise.</p>}
+     <div className="list result-list" ref={resultList} role="region" aria-label={tab==='Explorar'?'Arquivos e pastas encontrados':'Pastas candidatas à limpeza'} tabIndex={rows.length?0:undefined}>{rows.slice(visiblePage*PAGE_SIZE,(visiblePage+1)*PAGE_SIZE).map(x=><div className="row" key={x.id}><div className="file">
+      {tab==='Explorar'&&x.kind==='folder'?<button className="link" disabled={busy} onClick={()=>{setFolder(x.id);setQuery('')}}>{x.name}</button>:<strong>{x.name}</strong>}
+      <div className="muted">{x.rel}</div></div><span className="size">{sizeLabel(x,sweep==='scan')}</span>
       <button disabled={busy||working} onClick={()=>void perform(()=>api.reveal(x.id))}>Explorer</button>
       {tab==='Limpar'&&<button className="warn" disabled={busy||working||installing||data.partial} onClick={()=>void trash(x.id)}>Mover pra Lixeira</button>}
-     </div>)}{!rows.length&&<p>{tab==='Limpar'?'Nenhuma pasta elegível nessa análise.':'Nenhum item encontrado.'}</p>}
+     </div>)}{!rows.length&&<p>{tab==='Limpar'?'Nenhuma pasta elegível nessa análise.':!query&&folder!==0&&current?.sizeStatus!=='complete'?'Nenhum item listado nesta análise.':'Nenhum item encontrado.'}</p>}
      </div>
-     {rows.length>350&&<p className="muted">Mostrando os 350 maiores resultados. Navegue por pasta ou refine a busca.</p>}
+     {pageCount>1&&<div className="crumb" role="group" aria-label="Páginas de resultados">
+      <button disabled={visiblePage===0} onClick={()=>setPage(visiblePage-1)}>Anterior</button>{' '}
+      <span aria-live="polite">Página {visiblePage+1} de {pageCount} · {number.format(rows.length)} itens</span>{' '}
+      <button disabled={visiblePage+1===pageCount} onClick={()=>setPage(visiblePage+1)}>Próxima</button>
+     </div>}
     </>}
    </>}
   </section>

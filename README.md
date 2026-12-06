@@ -6,7 +6,7 @@ O ícone do app e do instalador é uma pasta dourada com lupa verde-menta sobre 
 
 ## Instalar no Windows 10 ou 11 (x64)
 
-1. Abra [Releases](https://github.com/vsantus/abrespaco/releases/latest) e baixe o instalador `Abrespaco-Setup-0.3.6-x64.exe` em **Assets**.
+1. Abra [Releases](https://github.com/vsantus/abrespaco/releases/latest) e baixe o instalador `Abrespaco-Setup-0.3.7-x64.exe` em **Assets**.
 2. Execute o instalador e abra **Abrespaço** pelo menu Iniciar.
 3. Escolha uma pasta de teste.
 
@@ -35,7 +35,7 @@ Para compilar o instalador no Windows: `npm run package:win`. O EXE fica em `rel
 - **Desinstalar:** veja apps desktop registrados, e use **Abrir Aplicativos instalados** para concluir a desinstalação nas Configurações do Windows. Não altera o Registro, não executa strings de desinstalação e não tenta remover sobras. O painel do Windows pode mostrar mais apps que a lista do Abrespaço.
 - **Diagnóstico:** mede CPU, RAM e atividade de disco por cerca de 60 segundos enquanto o Windows está lento. Separa disco ocupado de pouco espaço livre, mostra os processos mais presentes por CPU e RAM e permite comparar a medição anterior na mesma tela. A lista de inicialização é informativa. As medições são locais e ficam em memória; nada é desativado ou fechado. Contadores indisponíveis aparecem como métricas sem dados.
 - **Mascote:** o chibi varre no canto inferior direito durante a varredura de pastas, o diagnóstico e a limpeza confirmada. Ele alterna entre duas poses da vassoura sem balançar o sprite e desaparece ao terminar. Com a preferência de movimento reduzido, aparece em uma pose fixa.
-- Não segue links simbólicos ou junções e sinaliza resultados incompletos. O limite é de aproximadamente 100 mil itens por análise. Os valores são tamanhos lógicos, não uma medição dos blocos físicos do disco.
+- Não segue links simbólicos ou junções e sinaliza resultados incompletos. As pastas e arquivos diretamente na pasta escolhida aparecem antes do cálculo. A medição verifica até cerca de 100 mil itens; a lista inicial continua disponível mesmo ao atingir o limite ou cancelar. Tamanhos não calculados e parciais são sinalizados, e resultados longos têm páginas. Os valores são tamanhos lógicos, não uma medição dos blocos físicos do disco.
 
 **Roteiro do primeiro teste:** analise um projeto conhecido; confira o peso de uma subpasta; busque um arquivo; abra-o no Explorer; na aba Limpar, cancele uma operação antes de confirmar uma pasta descartável; verifique se ela aparece na Lixeira; abra a página de apps do Windows. Nada é apagado no automático.
 

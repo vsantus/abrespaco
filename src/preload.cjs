@@ -23,6 +23,11 @@ contextBridge.exposeInMainWorld('abre', {
    ipcRenderer.on('ab:operation-started',listener);
    return ()=>ipcRenderer.removeListener('ab:operation-started',listener);
  },
+ onScanPreview:(callback)=>{
+   const listener=(_event,data)=>callback(data);
+   ipcRenderer.on('ab:scan-preview',listener);
+   return ()=>ipcRenderer.removeListener('ab:scan-preview',listener);
+ },
  onProgress:(callback)=>{
    const listener=(_event,count)=>callback(count);
    ipcRenderer.on('ab:progress',listener);

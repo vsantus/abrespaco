@@ -25,7 +25,7 @@ const safeEntry=(id:unknown)=>{
 const operationStarted=(w:BrowserWindow,operation:'scan'|'diagnosis'|'cleanup')=>{
   if(!w.isDestroyed())w.webContents.send('ab:operation-started',operation);
 };
-const show=(entry:Entry)=>({id:entry.id,parent:entry.parent,name:entry.name,rel:entry.rel,bytes:entry.bytes,kind:entry.kind,candidate:entry.candidate});
+const show=(entry:Entry)=>({id:entry.id,parent:entry.parent,name:entry.name,rel:entry.rel,bytes:entry.bytes,sizeStatus:entry.sizeStatus,kind:entry.kind,candidate:entry.candidate});
 ipcMain.handle('ab:scan',async(e)=>{
   const w=activate(e);
   if(busy||cleaning||diagnosis||updating) throw Error('Uma operação já está em andamento.');
@@ -33,9 +33,11 @@ ipcMain.handle('ab:scan',async(e)=>{
   try {
     const pick=await dialog.showOpenDialog(w,{properties:['openDirectory'],title:'Escolher pasta para analisar'});
     if(pick.canceled||!pick.filePaths[0]) return null;
-    root=await realpath(pick.filePaths[0]);snapshot=[];
+    root=await realpath(pick.filePaths[0]);snapshot=[];snapshotPartial=true;
     operationStarted(w,'scan');
-    const res=await scan(root,(count)=>{if(!w.isDestroyed())w.webContents.send('ab:progress',count)},()=>stop);
+    const res=await scan(root,(count)=>{if(!w.isDestroyed())w.webContents.send('ab:progress',count)},()=>stop, {onPreview:(entries)=>{
+      if(!w.isDestroyed())w.webContents.send('ab:scan-preview',{root,entries:entries.map(show),skipped:0,partial:false,cancelled:false});
+    }});
     snapshot=res.entries; snapshotPartial=res.partial;
     return {...res,root,entries:res.entries.map(show)};
   } finally {busy=false}

@@ -41,3 +41,44 @@ test('não segue links de diretórios e aceita cancelar',async()=>{
   assert.equal((await scan(root,undefined,()=>true)).partial,true);
  }finally{await rm(tmp,{recursive:true,force:true})}
 });
+
+test('lista as pastas diretamente na raiz antes de gastar o orçamento numa subpasta grande',async t=>{
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'abre-list-'));
+ t.after(()=>rm(tmp,{recursive:true,force:true}));
+ const a=path.join(tmp,'a-grande'), b=path.join(tmp,'z-pequena');
+ await mkdir(a);await mkdir(b);
+ await Promise.all(Array.from({length:10},(_,i)=>writeFile(path.join(a,i+'.txt'),'abc')));
+ let previewNames:string[]=[];
+ const result=await scan(tmp,undefined,undefined,{maxItems:4,onPreview:items=>{
+  previewNames=items.filter(x=>x.parent===0).map(x=>x.name).sort();
+  assert.ok(items.every(x=>x.sizeStatus==='pending'&&x.bytes===0));
+ }});
+ assert.deepEqual(previewNames,['a-grande','z-pequena']);
+ assert.equal(result.entries.find(x=>x.name==='a-grande')?.sizeStatus,'partial');
+ assert.equal(result.entries.find(x=>x.name==='z-pequena')?.sizeStatus,'pending');
+ assert.equal(result.entries[0].bytes,6);
+ assert.equal(result.partial,true);
+ assert.equal(result.cancelled,false);
+});
+
+test('cancelar após listar mantém os nomes e não exibe zero como tamanho conhecido',async t=>{
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'abre-stop-'));
+ t.after(()=>rm(tmp,{recursive:true,force:true}));
+ await mkdir(path.join(tmp,'a'));await mkdir(path.join(tmp,'b'));
+ let stop=false;
+ const result=await scan(tmp,undefined,()=>stop,{onPreview:()=>{stop=true}});
+ assert.deepEqual(result.entries.filter(x=>x.parent===0).map(x=>x.name).sort(),['a','b']);
+ assert.ok(result.entries.slice(1).every(x=>x.sizeStatus==='pending'));
+ assert.equal(result.partial,true);
+ assert.equal(result.cancelled,true);
+});
+
+test('não corta a lista inicial mesmo com mais de 350 pastas ou que o orçamento de medição',async t=>{
+ const tmp=await mkdtemp(path.join(os.tmpdir(),'abre-many-'));
+ t.after(()=>rm(tmp,{recursive:true,force:true}));
+ await Promise.all(Array.from({length:351},(_,i)=>mkdir(path.join(tmp,'dir-'+i))));
+ const result=await scan(tmp,undefined,undefined,{maxItems:8});
+ assert.equal(result.entries.filter(x=>x.parent===0).length,351);
+ assert.equal(result.entries.filter(x=>x.parent===0&&x.sizeStatus==='complete').length,7);
+ assert.equal(result.entries.filter(x=>x.parent===0&&x.sizeStatus==='pending').length,344);
+});
