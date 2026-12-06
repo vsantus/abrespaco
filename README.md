@@ -6,7 +6,7 @@ O ícone do app e do instalador é uma pasta dourada com lupa verde-menta sobre 
 
 ## Instalar no Windows 10 ou 11 (x64)
 
-1. Abra [Releases](https://github.com/vsantus/abrespaco/releases/latest) e baixe o instalador `Abrespaco-Setup-0.3.5-x64.exe` em **Assets**.
+1. Abra [Releases](https://github.com/vsantus/abrespaco/releases/latest) e baixe o instalador `Abrespaco-Setup-0.3.6-x64.exe` em **Assets**.
 2. Execute o instalador e abra **Abrespaço** pelo menu Iniciar.
 3. Escolha uma pasta de teste.
 

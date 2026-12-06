@@ -118,7 +118,7 @@ function App(){
   }finally{setWorking(false);setSweep(null)}
  }
  return <main className={sweep?'is-sweeping':undefined}>
-  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.5</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.6</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
    <div className="header-actions">
     {update&&<button className="update-button" title={'Versão '+update.version+' disponível'} onClick={()=>void applyUpdate()} disabled={busy||working||installing}>
      <span className="update-arrow" aria-hidden="true"/>{installing?'Preparando…':'Update'}
