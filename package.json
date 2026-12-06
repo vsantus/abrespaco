@@ -1,0 +1,52 @@
+{
+  "name": "abrespaco",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Utilitário local de análise e limpeza revisável para Windows",
+  "author": "Vinicius Santos",
+  "type": "module",
+  "main": "dist/main.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.ui.json && node scripts/preload.mjs && vite build --base ./ --outDir dist/ui",
+    "start": "npm run build && electron .",
+    "test": "node --disable-warning=ExperimentalWarning --test test/engine.test.ts",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "dev.vsantus.abrespaco",
+    "productName": "Abrespaço",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "Abrespaco-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false
+    }
+  },
+  "dependencies": {
+    "@fontsource/press-start-2p": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

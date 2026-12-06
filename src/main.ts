@@ -1,0 +1,79 @@
+import {app, BrowserWindow, ipcMain, dialog, shell} from 'electron';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {realpath} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {scan, validateCandidate, type Entry} from './engine.ts';
+
+const dir=path.dirname(fileURLToPath(import.meta.url));
+let win: BrowserWindow|null=null, root='', snapshot:Entry[]=[];
+let busy=false, cleaning=false, stop=false, snapshotPartial=false;
+const run=promisify(execFile);
+const activate=(event:Electron.IpcMainInvokeEvent)=>{
+  if (!win || win.webContents!==event.sender || event.senderFrame?.frameTreeNodeId!==win.webContents.mainFrame.frameTreeNodeId) throw Error('Origem não autorizada.');
+  return win;
+};
+const safeEntry=(id:unknown)=>{
+  if(typeof id!=='number' || !Number.isInteger(id) || !snapshot[id]) throw Error('Item não encontrado. Atualize a análise.');
+  return snapshot[id];
+};
+const show=(entry:Entry)=>({id:entry.id,parent:entry.parent,name:entry.name,rel:entry.rel,bytes:entry.bytes,kind:entry.kind,candidate:entry.candidate});
+ipcMain.handle('ab:scan',async(e)=>{
+  const w=activate(e);
+  if(busy||cleaning) throw Error('Uma operação já está em andamento.');
+  busy=true; stop=false;
+  try {
+    const pick=await dialog.showOpenDialog(w,{properties:['openDirectory'],title:'Escolher pasta para analisar'});
+    if(pick.canceled||!pick.filePaths[0]) return null;
+    root=await realpath(pick.filePaths[0]);snapshot=[];
+    const res=await scan(root,(count)=>{if(!w.isDestroyed())w.webContents.send('ab:progress',count)},()=>stop);
+    snapshot=res.entries; snapshotPartial=res.partial;
+    return {...res,root,entries:res.entries.map(show)};
+  } finally {busy=false}
+});
+ipcMain.handle('ab:stop',(e)=>{activate(e);stop=true});
+ipcMain.handle('ab:reveal',(e,id)=>{activate(e);shell.showItemInFolder(safeEntry(id).absolute)});
+ipcMain.handle('ab:trash',async(e,id)=>{
+  const w=activate(e); if(busy||cleaning) throw Error('Aguarde a operação atual.');
+  if(snapshotPartial) throw Error('Faça uma análise completa de uma pasta menor antes de limpar.');
+  const item=safeEntry(id); cleaning=true;
+  try{
+    const selected=await validateCandidate(root,item);
+    const answer=await dialog.showMessageBox(w,{type:'warning',title:'Mover pasta para a Lixeira',
+      message:'Mover '+item.rel+' para a Lixeira?', detail:'Tamanho estimado: '+new Intl.NumberFormat('pt-BR',{style:'unit',unit:'megabyte',maximumFractionDigits:1}).format(item.bytes/1e6)+
+      '. Feche processos que usam esta pasta antes de limpar. O espaço só é recuperado ao esvaziar a Lixeira.',buttons:['Cancelar','Mover para a Lixeira'],defaultId:0,cancelId:0,noLink:true});
+    if(answer.response!==1)return false;
+    const checked=await validateCandidate(root,item);
+    if(checked!==selected)throw Error('A pasta mudou; analise novamente.');
+    await shell.trashItem(checked);
+    snapshot=[]; return true;
+  }finally{cleaning=false}
+});
+const powershell=String.raw`$ErrorActionPreference='SilentlyContinue';
+[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new();
+$paths=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*');
+@(Get-ItemProperty -Path $paths | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 } | Select-Object DisplayName,Publisher,DisplayVersion | Sort-Object DisplayName,Publisher,DisplayVersion -Unique) | ConvertTo-Json -Compress`;
+ipcMain.handle('ab:apps',async(e)=>{
+  activate(e); if(process.platform!=='win32')return [];
+  const exe=path.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+  const {stdout}=await run(exe,['-NoLogo','-NoProfile','-NonInteractive','-Command',powershell],{windowsHide:true,timeout:12000,maxBuffer:2*1024*1024});
+  if(!stdout.trim())return [];
+  const rows=JSON.parse(stdout);
+  return (Array.isArray(rows)?rows:[rows]).filter(Boolean).map((x)=>({name:String(x.DisplayName??''),publisher:String(x.Publisher??''),version:String(x.DisplayVersion??'')}));
+});
+ipcMain.handle('ab:windows-settings',async(e)=>{
+  activate(e); if(process.platform!=='win32') throw Error('Disponível apenas no Windows.');
+  await shell.openExternal('ms-settings:appsfeatures');
+});
+function createWindow(){
+  win=new BrowserWindow({width:1120,height:760,minWidth:650,minHeight:550,title:'Abrespaço',
+    backgroundColor:'#100e25',webPreferences:{preload:path.join(dir,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('will-navigate',(e)=>e.preventDefault());
+  void win.loadFile(path.join(dir,'ui','index.html'));
+  win.on('closed',()=>{win=null;stop=true});
+}
+app.whenReady().then(createWindow);
+app.on('window-all-closed',()=>app.quit());
+
