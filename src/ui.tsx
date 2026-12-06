@@ -1,4 +1,4 @@
-import React, {useEffect,useMemo,useState} from 'react';
+import React, {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/press-start-2p/latin-400.css';
 import './ui.css';
@@ -75,6 +75,10 @@ function App(){
   if(tab==='Limpar')return all.filter(x=>x.candidate&&(!q||x.rel.toLocaleLowerCase().includes(q))).sort((a,b)=>b.bytes-a.bytes);
   return all.filter(x=>x.id!==0&&(q?x.name.toLocaleLowerCase().includes(q):x.parent===folder)).sort((a,b)=>b.bytes-a.bytes);
  },[data,folder,query,tab]);
+ const resultList=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  if(resultList.current)resultList.current.scrollTop=0;
+ },[data,folder,query,tab]);
  const filteredApps=apps.filter(a=>a.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
  const current=data?.entries[folder];
  async function trash(id:number){
@@ -84,7 +88,7 @@ function App(){
   }finally{setWorking(false);setSweep(null)}
  }
  return <main className={sweep?'is-sweeping':undefined}>
-  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.3</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.4</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
    <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?(sweep==='scan'?'Analisando…':'Escolhendo pasta…'):'Escolher pasta'}</button>
   </header>
   <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
@@ -106,13 +110,14 @@ function App(){
      {(data.partial||data.skipped>0)&&<p className="notice">Os totais podem estar incompletos. {data.cancelled?'Varredura interrompida. ':data.partial?'Limite de análise atingido. ':''}{data.skipped>0?number.format(data.skipped)+' itens inacessíveis ou links ignorados.':''}</p>}
      <label>{tab==='Explorar'?'Buscar arquivos e pastas':'Filtrar pastas candidatas'}<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Digite um nome…"/></label>
      {tab==='Explorar'&&!query&&folder!==0&&<div className="crumb"><button onClick={()=>setFolder(current?.parent??0)}>↑ Voltar</button> {current?.rel}</div>}
-     <div className="list">{rows.slice(0,350).map(x=><div className="row" key={x.id}><div className="file">
+     <div className="list result-list" ref={resultList} role="region" aria-label={tab==='Explorar'?'Arquivos e pastas encontrados':'Pastas candidatas à limpeza'} tabIndex={rows.length?0:undefined}>{rows.slice(0,350).map(x=><div className="row" key={x.id}><div className="file">
       {tab==='Explorar'&&x.kind==='folder'?<button className="link" onClick={()=>{setFolder(x.id);setQuery('')}}>{x.name}</button>:<strong>{x.name}</strong>}
       <div className="muted">{x.rel}</div></div><span className="size">{bytes(x.bytes)}</span>
       <button disabled={busy||working} onClick={()=>void perform(()=>api.reveal(x.id))}>Explorer</button>
       {tab==='Limpar'&&<button className="warn" disabled={busy||working||data.partial} onClick={()=>void trash(x.id)}>Mover pra Lixeira</button>}
      </div>)}{!rows.length&&<p>{tab==='Limpar'?'Nenhuma pasta elegível nessa análise.':'Nenhum item encontrado.'}</p>}
-     {rows.length>350&&<p>Mostrando os 350 maiores resultados. Navegue por pasta ou refine a busca.</p>}</div>
+     </div>
+     {rows.length>350&&<p className="muted">Mostrando os 350 maiores resultados. Navegue por pasta ou refine a busca.</p>}
     </>}
    </>}
   </section>

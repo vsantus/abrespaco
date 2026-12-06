@@ -7,7 +7,7 @@ O ícone do app e do instalador é uma pasta dourada com lupa verde-menta sobre 
 ## Instalar no Windows 10 ou 11 (x64)
 
 1. No repositório, abra **Actions → Build Windows** e escolha uma execução concluída com sucesso na branch `main`. É necessário estar conectado ao GitHub para baixar o artefato.
-2. Em **Artifacts**, baixe `abrespaco-windows-x64`, extraia o ZIP e execute **Abrespaco-Setup-0.3.3-x64.exe**.
+2. Em **Artifacts**, baixe `abrespaco-windows-x64`, extraia o ZIP e execute **Abrespaco-Setup-0.3.4-x64.exe**.
 3. Abra **Abrespaço** pelo menu Iniciar e escolha uma pasta de teste.
 
 Se recebeu o **ZIP portátil** separado, extraia a pasta inteira e abra **Abrespaco.exe** dentro dela. O ZIP portátil não instala nem cria atalho; não execute o EXE de dentro do arquivo compactado. Estas builds de desenvolvimento não têm assinatura própria do projeto. Se o Windows ou a política da empresa bloquear a execução, não desative a proteção. Você pode rodar pelo código abaixo para testar.
@@ -26,7 +26,7 @@ Para compilar o instalador no Windows: `npm run package:win`. O EXE fica em `rel
 
 ## O que a primeira versão faz
 
-- **Explorar:** escolha uma pasta, navegue por subpastas ordenadas por tamanho, procure arquivos e pastas por nome e revele resultados no Explorer.
+- **Explorar:** escolha uma pasta, navegue por subpastas ordenadas por tamanho, procure arquivos e pastas por nome e revele resultados no Explorer. A lista tem rolagem própria, abaixo da busca.
 - **Limpar:** confira o tamanho estimado da pasta e mova, uma por vez, pastas `.next` ao lado de um `package.json` ou `node_modules` quando também existir um lockfile. Requer confirmação e tenta mover somente para a Lixeira. Se a operação falhar, não há exclusão permanente como alternativa. O espaço não é recuperado enquanto os arquivos permanecem na Lixeira.
 - **Desinstalar:** veja apps desktop registrados, e use **Abrir Aplicativos instalados** para concluir a desinstalação nas Configurações do Windows. Não altera o Registro, não executa strings de desinstalação e não tenta remover sobras. O painel do Windows pode mostrar mais apps que a lista do Abrespaço.
 - **Diagnóstico:** mede CPU, RAM e atividade de disco por cerca de 60 segundos enquanto o Windows está lento. Separa disco ocupado de pouco espaço livre, mostra os processos mais presentes por CPU e RAM e permite comparar a medição anterior na mesma tela. A lista de inicialização é informativa. As medições são locais e ficam em memória; nada é desativado ou fechado. Contadores indisponíveis aparecem como métricas sem dados.

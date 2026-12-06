@@ -34,3 +34,7 @@ label{display:block;margin:16px 0 10px;color:#e7daff;font-weight:650}input{displ
 @media(prefers-reduced-motion:reduce){
  .sweep-mascot:not([hidden]) img{animation:none}
 }
+
+/* Keep the search and navigation outside the independently scrollable results. */
+.result-list{max-height:clamp(10rem,calc(100dvh - 24rem),29rem);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-color:#786696 #17132e;padding-inline-end:6px}
+.result-list:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
