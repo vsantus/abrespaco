@@ -2,14 +2,17 @@ import React, {useEffect,useMemo,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/press-start-2p/latin-400.css';
 import './ui.css';
+import broomChibi from './assets/chibi-varrendo.webp';
 import type {Diagnostic} from './diagnostic';
 
 type Item={id:number,parent:number|null,name:string,rel:string,bytes:number,kind:'file'|'folder',candidate:boolean};
 type Scan={root:string,entries:Item[],skipped:number,partial:boolean,cancelled:boolean};
 type Installed={name:string,publisher:string,version:string};
+type SweepOperation='scan'|'diagnosis'|'cleanup';
 interface Bridge{
  scan:()=>Promise<Scan|null>; stop:()=>Promise<void>; reveal:(id:number)=>Promise<void>;
  trash:(id:number)=>Promise<boolean>; apps:()=>Promise<Installed[]>; settings:()=>Promise<void>;
+ onOperationStarted:(cb:(op:SweepOperation)=>void)=>()=>void;
  onProgress:(cb:(count:number)=>void)=>()=>void;
  diagnose:()=>Promise<Diagnostic>; stopDiagnosis:()=>Promise<void>;
  startup:()=>Promise<Array<{name:string;location:string}>>;
@@ -26,6 +29,13 @@ function errorText(e:unknown){return e instanceof Error?e.message:String(e)}
 const tabs=['Explorar','Limpar','Desinstalar','Diagnóstico'] as const;
 type Tab=typeof tabs[number];
 
+function SweepMascot(){
+ return <div className="sweep-mascot" aria-hidden="true">
+  <img src={broomChibi} alt="" draggable={false}/>
+  <span className="sweep-dust"/>
+ </div>;
+}
+
 function App(){
  const api=window.abre;
  const [tab,mode]=useState<Tab>('Explorar'),[data,setData]=useState<Scan|null>(null);
@@ -33,7 +43,13 @@ function App(){
  const [busy,setBusy]=useState(false),[working,setWorking]=useState(false),[progress,setProgress]=useState(0);
  const [apps,setApps]=useState<Installed[]>([]),[appsLoaded,setAppsLoaded]=useState(false);
  const [note,setNote]=useState(''),[error,setError]=useState(false);
+ const [sweep,setSweep]=useState<SweepOperation|null>(null);
  useEffect(()=>api.onProgress(setProgress),[api]);
+ useEffect(()=>api.onOperationStarted(setSweep),[api]);
+ function diagnosisBusy(active:boolean){
+  setWorking(active);
+  if(!active)setSweep(null);
+ }
  function tell(text:string,isError=false){setNote(text);setError(isError)}
  async function perform(fn:()=>Promise<void>){try{await fn()}catch(e){tell(errorText(e),true)}}
  async function analyze(){
@@ -42,7 +58,7 @@ function App(){
    const next=await api.scan();
    if(next){setData(next);setFolder(0);setQuery('');if(tab==='Desinstalar') mode('Explorar');}
   }catch(e){tell(errorText(e),true)}
-  finally {setBusy(false)}
+  finally {setBusy(false);setSweep(null)}
  }
  async function changeTab(t:Tab){
   mode(t);setQuery('');tell('');
@@ -61,18 +77,20 @@ function App(){
  const current=data?.entries[folder];
  async function trash(id:number){
   setWorking(true);
-  await perform(async()=>{if(await api.trash(id)){setData(null);setFolder(0);tell('Pasta movida para a Lixeira. Faça uma nova análise para atualizar os tamanhos.')}});
-  setWorking(false);
+  try{
+   await perform(async()=>{if(await api.trash(id)){setData(null);setFolder(0);tell('Pasta movida para a Lixeira. Faça uma nova análise para atualizar os tamanhos.')}});
+  }finally{setWorking(false);setSweep(null)}
  }
- return <main>
-  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.2</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
-   <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?'Analisando…':'Escolher pasta'}</button>
+ return <main className={sweep?'is-sweeping':undefined}>
+  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.3</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+   <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?(sweep==='scan'?'Analisando…':'Escolhendo pasta…'):'Escolher pasta'}</button>
   </header>
   <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
   <section>
-   {busy&&<div className="notice" role="status">Varredura ativa · {number.format(progress)} itens encontrados. <button onClick={()=>void perform(()=>api.stop())}>Parar</button></div>}
+   {sweep==='scan'&&<div className="notice" role="status">Varredura ativa · {number.format(progress)} itens encontrados. <button onClick={()=>void perform(()=>api.stop())}>Parar</button></div>}
+   {sweep==='cleanup'&&<p className="notice" role="status">Movendo pasta para a Lixeira…</p>}
    {note&&<div className={'notice '+(error?'error':'')} role={error?'alert':'status'}>{note}</div>}
-   {tab==='Diagnóstico'?<DiagnosticPanel api={api} onBusy={setWorking}/>:tab==='Desinstalar'?<>
+   {tab==='Diagnóstico'?<DiagnosticPanel api={api} onBusy={diagnosisBusy}/>:tab==='Desinstalar'?<>
     <h1>Aplicativos instalados</h1><p>A lista cobre apps desktop registrados. Para remover, use a opção de desinstalação do próprio Windows. Apps da Store também podem aparecer nas Configurações.</p>
     <button className="primary" disabled={busy||working} onClick={()=>void perform(()=>api.settings())}>Abrir Aplicativos instalados</button>
     <label>Localizar aplicativo<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome do aplicativo"/></label>
@@ -96,6 +114,7 @@ function App(){
     </>}
    </>}
   </section>
+  {sweep&&<SweepMascot/>}
  </main>
 }
 const percentage=(value:number|null)=>value===null?'Sem dados':number.format(value)+'%';

@@ -20,6 +20,10 @@ const safeEntry=(id:unknown)=>{
   if(typeof id!=='number' || !Number.isInteger(id) || !snapshot[id]) throw Error('Item não encontrado. Atualize a análise.');
   return snapshot[id];
 };
+// Emit only after native pickers/confirmation, not while waiting for user input.
+const operationStarted=(w:BrowserWindow,operation:'scan'|'diagnosis'|'cleanup')=>{
+  if(!w.isDestroyed())w.webContents.send('ab:operation-started',operation);
+};
 const show=(entry:Entry)=>({id:entry.id,parent:entry.parent,name:entry.name,rel:entry.rel,bytes:entry.bytes,kind:entry.kind,candidate:entry.candidate});
 ipcMain.handle('ab:scan',async(e)=>{
   const w=activate(e);
@@ -29,6 +33,7 @@ ipcMain.handle('ab:scan',async(e)=>{
     const pick=await dialog.showOpenDialog(w,{properties:['openDirectory'],title:'Escolher pasta para analisar'});
     if(pick.canceled||!pick.filePaths[0]) return null;
     root=await realpath(pick.filePaths[0]);snapshot=[];
+    operationStarted(w,'scan');
     const res=await scan(root,(count)=>{if(!w.isDestroyed())w.webContents.send('ab:progress',count)},()=>stop);
     snapshot=res.entries; snapshotPartial=res.partial;
     return {...res,root,entries:res.entries.map(show)};
@@ -48,6 +53,7 @@ ipcMain.handle('ab:trash',async(e,id)=>{
     if(answer.response!==1)return false;
     const checked=await validateCandidate(root,item);
     if(checked!==selected)throw Error('A pasta mudou; analise novamente.');
+    operationStarted(w,'cleanup');
     await shell.trashItem(checked);
     snapshot=[]; return true;
   }finally{cleaning=false}
@@ -59,7 +65,9 @@ $paths=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SO
 ipcMain.handle('ab:diagnose',async(e)=>{
   const w=activate(e);if(busy||cleaning||diagnosis)throw Error('Aguarde a operação atual.');
   const controller=new AbortController();diagnosis=controller;
-  try {return await diagnoseWindows(controller.signal,(elapsed,readings)=>{
+  try {
+    operationStarted(w,'diagnosis');
+    return await diagnoseWindows(controller.signal,(elapsed,readings)=>{
     if(!w.isDestroyed())w.webContents.send('ab:diagnosis-progress',{elapsed,readings});
   })}finally{diagnosis=null}
 });

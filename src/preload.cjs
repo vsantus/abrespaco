@@ -16,6 +16,11 @@ contextBridge.exposeInMainWorld('abre', {
    ipcRenderer.on('ab:diagnosis-progress',listener);
    return ()=>ipcRenderer.removeListener('ab:diagnosis-progress',listener);
  },
+ onOperationStarted:(callback)=>{
+   const listener=(_event,operation)=>callback(operation);
+   ipcRenderer.on('ab:operation-started',listener);
+   return ()=>ipcRenderer.removeListener('ab:operation-started',listener);
+ },
  onProgress:(callback)=>{
    const listener=(_event,count)=>callback(count);
    ipcRenderer.on('ab:progress',listener);

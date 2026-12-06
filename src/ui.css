@@ -18,3 +18,21 @@ label{display:block;margin:16px 0 10px;color:#e7daff;font-weight:650}input{displ
 .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #443963}.row>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.row .muted{font-size:12px}.size{min-width:64px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .link{background:none;border:none;box-shadow:none;color:var(--mint);padding:0;font-weight:700;white-space:normal;text-align:left}.link:hover{text-decoration:underline;background:none}.warn{color:#ffe0ae;border-color:#8f6943}.crumb{margin:12px 0}.file strong{word-break:break-word}code{color:var(--mint)}@media(max-width:760px){main{padding:19px}section{padding:15px}.row{flex-wrap:wrap}}
 .diagnosis-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 15px}.diagnostic-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.diag-card{background:var(--surface);border:2px solid var(--edge);padding:12px;display:flex;flex-direction:column;gap:5px;min-width:0}.diag-card strong{color:var(--mint);font:10px/1.8 var(--pixel)}.diag-card small,.diag-startup small{color:var(--dim)}.diagnostic-findings p{margin:5px 0}.reports{grid-template-columns:repeat(2,minmax(0,1fr))}.diag-row{display:flex;align-items:baseline;justify-content:space-between;gap:15px;border-top:1px solid var(--edge);padding:6px 0;overflow-wrap:anywhere}.diag-card h2,.diag-startup h2{font-size:16px;margin:0}.diag-startup{margin-top:24px;padding-top:16px;border-top:2px solid var(--edge)}progress{display:block;width:100%;margin-top:8px;accent-color:var(--mint);height:14px}@media(max-width:820px){.diagnostic-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* The mascot is decorative and does not take focus or intercept input. */
+.is-sweeping{padding-bottom:calc(clamp(106px,16vw,156px) + 30px)}
+.sweep-mascot{position:fixed;z-index:2;right:clamp(12px,2.2vw,26px);bottom:14px;width:clamp(106px,16vw,156px);pointer-events:none;user-select:none}
+.sweep-mascot img{display:block;width:100%;height:auto;transform-origin:72% 92%;animation:sweep-stroke 1.2s ease-in-out infinite}
+.sweep-dust{position:absolute;left:17%;bottom:5%;width:3px;height:3px;background:#dab589;box-shadow:7px 3px 0 #b28f60,13px -3px 0 #e7c6a1;opacity:0;animation:sweep-dust 1.2s ease-out infinite}
+@keyframes sweep-stroke{
+ 0%,100%{transform:translateX(6px) rotate(3deg) skewX(2deg)}
+ 44%,54%{transform:translateX(-4px) rotate(-4deg) skewX(-4deg)}
+}
+@keyframes sweep-dust{
+ 0%,37%,100%{opacity:0;transform:translate(6px,2px)}
+ 45%{opacity:.72;transform:translate(3px,0)}
+ 75%{opacity:0;transform:translate(-13px,-7px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .sweep-mascot img,.sweep-dust{animation:none}
+}
