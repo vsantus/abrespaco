@@ -5,10 +5,12 @@ import {realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {scan, validateCandidate, type Entry} from './engine.ts';
+import {diagnoseWindows,startupApps} from './windows-diagnostic.ts';
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 let win: BrowserWindow|null=null, root='', snapshot:Entry[]=[];
 let busy=false, cleaning=false, stop=false, snapshotPartial=false;
+let diagnosis:AbortController|null=null;
 const run=promisify(execFile);
 const activate=(event:Electron.IpcMainInvokeEvent)=>{
   if (!win || win.webContents!==event.sender || event.senderFrame?.frameTreeNodeId!==win.webContents.mainFrame.frameTreeNodeId) throw Error('Origem não autorizada.');
@@ -21,7 +23,7 @@ const safeEntry=(id:unknown)=>{
 const show=(entry:Entry)=>({id:entry.id,parent:entry.parent,name:entry.name,rel:entry.rel,bytes:entry.bytes,kind:entry.kind,candidate:entry.candidate});
 ipcMain.handle('ab:scan',async(e)=>{
   const w=activate(e);
-  if(busy||cleaning) throw Error('Uma operação já está em andamento.');
+  if(busy||cleaning||diagnosis) throw Error('Uma operação já está em andamento.');
   busy=true; stop=false;
   try {
     const pick=await dialog.showOpenDialog(w,{properties:['openDirectory'],title:'Escolher pasta para analisar'});
@@ -35,7 +37,7 @@ ipcMain.handle('ab:scan',async(e)=>{
 ipcMain.handle('ab:stop',(e)=>{activate(e);stop=true});
 ipcMain.handle('ab:reveal',(e,id)=>{activate(e);shell.showItemInFolder(safeEntry(id).absolute)});
 ipcMain.handle('ab:trash',async(e,id)=>{
-  const w=activate(e); if(busy||cleaning) throw Error('Aguarde a operação atual.');
+  const w=activate(e); if(busy||cleaning||diagnosis) throw Error('Aguarde a operação atual.');
   if(snapshotPartial) throw Error('Faça uma análise completa de uma pasta menor antes de limpar.');
   const item=safeEntry(id); cleaning=true;
   try{
@@ -54,6 +56,24 @@ const powershell=String.raw`$ErrorActionPreference='SilentlyContinue';
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new();
 $paths=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*');
 @(Get-ItemProperty -Path $paths | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 } | Select-Object DisplayName,Publisher,DisplayVersion | Sort-Object DisplayName,Publisher,DisplayVersion -Unique) | ConvertTo-Json -Compress`;
+ipcMain.handle('ab:diagnose',async(e)=>{
+  const w=activate(e);if(busy||cleaning||diagnosis)throw Error('Aguarde a operação atual.');
+  const controller=new AbortController();diagnosis=controller;
+  try {return await diagnoseWindows(controller.signal,(elapsed,readings)=>{
+    if(!w.isDestroyed())w.webContents.send('ab:diagnosis-progress',{elapsed,readings});
+  })}finally{diagnosis=null}
+});
+ipcMain.handle('ab:diagnose-stop',(e)=>{activate(e);diagnosis?.abort()});
+ipcMain.handle('ab:startup-apps',(e)=>{activate(e);return startupApps()});
+ipcMain.handle('ab:startup-settings',async(e)=>{
+  activate(e);if(process.platform!=='win32')throw Error('Disponível apenas no Windows.');
+  await shell.openExternal('ms-settings:startupapps');
+});
+ipcMain.handle('ab:performance-tools',async(e)=>{
+  activate(e);if(process.platform!=='win32')throw Error('Disponível apenas no Windows.');
+  const resmon=path.join(process.env.SystemRoot??'C:\\Windows','System32','resmon.exe');
+  const error=await shell.openPath(resmon);if(error)throw Error('Não consegui abrir o Monitor de Recursos.');
+});
 ipcMain.handle('ab:apps',async(e)=>{
   activate(e); if(process.platform!=='win32')return [];
   const exe=path.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
@@ -72,7 +92,7 @@ function createWindow(){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e)=>e.preventDefault());
   void win.loadFile(path.join(dir,'ui','index.html'));
-  win.on('closed',()=>{win=null;stop=true});
+  win.on('closed',()=>{win=null;stop=true;diagnosis?.abort()});
 }
 app.whenReady().then(createWindow);
 app.on('window-all-closed',()=>app.quit());

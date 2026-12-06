@@ -17,6 +17,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run package:win
+      - name: Smoke test do diagnóstico no Windows
+        run: node scripts/windows-diagnostic-smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: abrespaco-windows-x64

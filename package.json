@@ -1,6 +1,6 @@
 {
   "name": "abrespaco",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Utilitário local de análise e limpeza revisável para Windows",
   "author": "Vinicius Santos",
@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.ui.json && node scripts/preload.mjs && vite build --base ./ --outDir dist/ui",
     "start": "npm run build && electron .",
-    "test": "node --disable-warning=ExperimentalWarning --test test/engine.test.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "package:win": "npm run build && electron-builder --win nsis --x64 --publish never"
   },
   "build": {

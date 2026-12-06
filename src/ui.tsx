@@ -2,6 +2,7 @@ import React, {useEffect,useMemo,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/press-start-2p/latin-400.css';
 import './ui.css';
+import type {Diagnostic} from './diagnostic';
 
 type Item={id:number,parent:number|null,name:string,rel:string,bytes:number,kind:'file'|'folder',candidate:boolean};
 type Scan={root:string,entries:Item[],skipped:number,partial:boolean,cancelled:boolean};
@@ -10,6 +11,10 @@ interface Bridge{
  scan:()=>Promise<Scan|null>; stop:()=>Promise<void>; reveal:(id:number)=>Promise<void>;
  trash:(id:number)=>Promise<boolean>; apps:()=>Promise<Installed[]>; settings:()=>Promise<void>;
  onProgress:(cb:(count:number)=>void)=>()=>void;
+ diagnose:()=>Promise<Diagnostic>; stopDiagnosis:()=>Promise<void>;
+ startup:()=>Promise<Array<{name:string;location:string}>>;
+ startupSettings:()=>Promise<void>; performanceTools:()=>Promise<void>;
+ onDiagnosisProgress:(cb:(d:{elapsed:number;readings:number})=>void)=>()=>void;
 }
 declare global { interface Window { abre: Bridge } }
 const number=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
@@ -18,7 +23,7 @@ function bytes(n:number){
  return number.format(n/1024**i)+' '+['B','KiB','MiB','GiB','TiB'][i];
 }
 function errorText(e:unknown){return e instanceof Error?e.message:String(e)}
-const tabs=['Explorar','Limpar','Desinstalar'] as const;
+const tabs=['Explorar','Limpar','Desinstalar','Diagnóstico'] as const;
 type Tab=typeof tabs[number];
 
 function App(){
@@ -60,14 +65,14 @@ function App(){
   setWorking(false);
  }
  return <main>
-  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.1</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.2</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
    <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?'Analisando…':'Escolher pasta'}</button>
   </header>
   <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
   <section>
    {busy&&<div className="notice" role="status">Varredura ativa · {number.format(progress)} itens encontrados. <button onClick={()=>void perform(()=>api.stop())}>Parar</button></div>}
    {note&&<div className={'notice '+(error?'error':'')} role={error?'alert':'status'}>{note}</div>}
-   {tab==='Desinstalar'?<>
+   {tab==='Diagnóstico'?<DiagnosticPanel api={api} onBusy={setWorking}/>:tab==='Desinstalar'?<>
     <h1>Aplicativos instalados</h1><p>A lista cobre apps desktop registrados. Para remover, use a opção de desinstalação do próprio Windows. Apps da Store também podem aparecer nas Configurações.</p>
     <button className="primary" disabled={busy||working} onClick={()=>void perform(()=>api.settings())}>Abrir Aplicativos instalados</button>
     <label>Localizar aplicativo<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome do aplicativo"/></label>
@@ -93,4 +98,61 @@ function App(){
   </section>
  </main>
 }
+const percentage=(value:number|null)=>value===null?'Sem dados':number.format(value)+'%';
+function DiagnosticPanel({api,onBusy}:{api:Bridge;onBusy:(busy:boolean)=>void}){
+ const [running,setRunning]=useState(false);
+ const [progress,setProgress]=useState({elapsed:0,readings:0});
+ const [result,setResult]=useState<Diagnostic|null>(null);
+ const [baseline,setBaseline]=useState<Diagnostic|null>(null);
+ const [startup,setStartup]=useState<Array<{name:string;location:string}>|null>(null);
+ const [error,setError]=useState('');
+ useEffect(()=>api.onDiagnosisProgress(setProgress),[api]);
+ async function attempt(fn:()=>Promise<void>){try{await fn()}catch(e){setError(errorText(e))}}
+ async function analyze(){
+  setError('');setProgress({elapsed:0,readings:0});setRunning(true);onBusy(true);
+  try{
+   const next=await api.diagnose();
+   if(result&&!result.cancelled)setBaseline(result);setResult(next);
+  }catch(e){setError(errorText(e))}
+  finally{setRunning(false);onBusy(false)}
+ }
+ const cards=result?[
+  {name:'CPU média',value:percentage(result.cpu),note:result.counts.cpu+' amostras'},
+  {name:'Menor RAM disponível',value:result.availableMiB===null?'Sem dados':bytes(result.availableMiB*1024**2),note:result.counts.ram+' amostras'},
+  {name:'Atividade do disco',value:percentage(result.diskBusy),note:result.diskBytes===null?'Sem taxa de leitura/escrita':bytes(result.diskBytes)+'/s de leitura + escrita'},
+  {name:'Espaço livre no Windows',value:result.storage?bytes(result.storage.free):'Sem dados',note:result.storage?'de '+bytes(result.storage.total):'unidade do sistema'},
+ ]:[];
+ return <>
+  <h1>Diagnóstico de desempenho</h1>
+  <p>Observe o computador por cerca de 60 segundos enquanto a lentidão acontece. Nenhuma configuração será alterada.</p>
+  <div className="diagnosis-toolbar">
+   {!running?<button className="primary" onClick={()=>void analyze()}>Analisar por 60 segundos</button>:<button onClick={()=>void attempt(()=>api.stopDiagnosis())}>Parar análise</button>}
+   <button onClick={()=>void attempt(()=>api.performanceTools())}>Monitor de Recursos</button>
+  </div>
+  {running&&<div className="notice" role="status"><strong>{progress.elapsed}/60 segundos</strong> · {progress.readings} amostras
+   <progress aria-label="Progresso do diagnóstico" max={60} value={progress.elapsed}/></div>}
+  {error&&<p className="notice error" role="alert">{error}</p>}
+  {result&&!running&&<>
+   <p className="muted">{result.durationSeconds} s · {result.samples} amostras{result.cancelled?' · análise parcial':''}</p>
+   <div className="diagnostic-cards">{cards.map(c=><div className="diag-card" key={c.name}><span>{c.name}</span><strong>{c.value}</strong><small>{c.note}</small></div>)}</div>
+   {result.findings.length>0?<div className="diagnostic-findings">{result.findings.map(f=><article className="notice" key={f.title}><strong>{f.title}</strong><p>{f.evidence}</p><p><b>Próximo passo:</b> {f.action}</p></article>)}</div>:
+   <p className="notice">{result.cancelled||Math.min(result.counts.cpu,result.counts.ram,result.counts.disk)<6?
+    'Algumas medições ficaram incompletas. Rode de novo no momento da lentidão.':
+    'Não apareceu um gargalo persistente neste teste. Se o problema voltar, repita a análise nessa hora.'}</p>}
+   {baseline&&!result.cancelled&&<p className="notice"><strong>Comparação com o teste anterior:</strong> CPU {percentage(baseline.cpu)} → {percentage(result.cpu)} · disco {percentage(baseline.diskBusy)} → {percentage(result.diskBusy)}.</p>}
+   <div className="diagnostic-cards reports">
+    <div className="diag-card"><h2>Processos por CPU</h2><small>Média aproximada durante o teste</small>
+      {result.topCpu.length===0?<p>Sem dados de processos.</p>:result.topCpu.map(p=><div className="diag-row" key={p.pid+':'+p.name}><span>{p.name}</span><b>{percentage(p.cpu)}</b></div>)}</div>
+    <div className="diag-card"><h2>Processos por RAM</h2><small>Pico de memória privada em uso</small>
+      {result.topRam.length===0?<p>Sem dados de processos.</p>:result.topRam.map(p=><div className="diag-row" key={p.pid+':'+p.name}><span>{p.name}</span><b>{bytes(p.ram)}</b></div>)}</div>
+   </div>
+  </>}
+  <div className="diag-startup"><h2>Ao ligar o Windows</h2><p>Veja entradas registradas na inicialização. A lista do Windows pode ser mais completa; nenhum item é desativado aqui.</p>
+   <div className="diagnosis-toolbar"><button disabled={running} onClick={()=>void attempt(async()=>setStartup(await api.startup()))}>Listar entradas</button>
+   <button onClick={()=>void attempt(()=>api.startupSettings())}>Abrir configurações de inicialização</button></div>
+   {startup&&(!startup.length?<p>Nenhuma entrada retornou nesta consulta.</p>:startup.map((entry,i)=><div className="diag-row" key={entry.name+i}><span>{entry.name}</span><small>{entry.location}</small></div>))}
+  </div>
+ </>
+}
+
 createRoot(document.getElementById('root')!).render(<App/>);
