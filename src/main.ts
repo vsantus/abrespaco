@@ -96,7 +96,7 @@ ipcMain.handle('ab:windows-settings',async(e)=>{
 });
 function createWindow(){
   win=new BrowserWindow({width:1120,height:760,minWidth:650,minHeight:550,title:'Abrespaço',
-    backgroundColor:'#100e25',webPreferences:{preload:path.join(dir,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    backgroundColor:'#100e25',icon:path.join(dir,'abrespaco.ico'),webPreferences:{preload:path.join(dir,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e)=>e.preventDefault());
   void win.loadFile(path.join(dir,'ui','index.html'));

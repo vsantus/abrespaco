@@ -2,6 +2,7 @@ import React, {useEffect,useMemo,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/press-start-2p/latin-400.css';
 import './ui.css';
+import appIcon from '../assets/abrespaco-icon.svg';
 import broomLeft from './assets/chibi-varrendo.webp';
 import broomRight from './assets/chibi-varrendo-direita.webp';
 import type {Diagnostic} from './diagnostic';
@@ -83,7 +84,7 @@ function App(){
   }finally{setWorking(false);setSweep(null)}
  }
  return <main className={sweep?'is-sweeping':undefined}>
-  <header><div><div className="brand"><span aria-hidden="true" className="pixel-disk"></span> Abrespaço <small>V0.3.1</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.2</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
    <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?(sweep==='scan'?'Analisando…':'Escolhendo pasta…'):'Escolher pasta'}</button>
   </header>
   <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>

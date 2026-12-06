@@ -1,6 +1,6 @@
 {
   "name": "abrespaco",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Utilitário local de análise e limpeza revisável para Windows",
   "author": "Vinicius Santos",
@@ -27,10 +27,13 @@
     ],
     "win": {
       "target": "nsis",
+      "icon": "assets/abrespaco.ico",
       "artifactName": "Abrespaco-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
+      "installerIcon": "assets/abrespaco.ico",
+      "uninstallerIcon": "assets/abrespaco.ico",
       "perMachine": false,
       "allowElevation": false
     }

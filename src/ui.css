@@ -3,8 +3,7 @@ body{margin:0;background-image:linear-gradient(#a899ed0d 1px,transparent 1px),li
 main{max-width:1200px;margin:auto;padding:31px 35px 45px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:25px;border-bottom:3px solid var(--edge);padding-bottom:17px}
 .brand{font:clamp(15px,3vw,27px)/1.7 var(--pixel);display:flex;align-items:center;gap:13px}.brand small{font-size:8px;color:var(--pink);border:2px solid var(--edge);padding:5px 6px;align-self:flex-start}
 header p{font:9px/1.8 var(--pixel);letter-spacing:.2px;margin:7px 0;color:var(--dim)}.accent{color:var(--mint)}
-.pixel-disk{display:inline-block;width:32px;height:32px;background:var(--mint);position:relative;clip-path:polygon(0 0,78% 0,78% 12%,89% 12%,89% 23%,100% 23%,100% 100%,0 100%);flex:none}
-.pixel-disk:before,.pixel-disk:after{content:"";position:absolute;background:var(--ink)}.pixel-disk:before{left:7px;top:0;width:14px;height:11px}.pixel-disk:after{left:6px;bottom:3px;width:20px;height:11px;border:3px solid #469d82}
+.brand-icon{display:block;width:32px;height:32px;flex:none}
 p{color:var(--dim);margin:.45em 0 1em}button,input{font:inherit}
 button{cursor:pointer;color:#f3effc;background:#2b224a;border:2px solid var(--edge);padding:8px 12px;white-space:nowrap;box-shadow:3px 3px #090615}
 button:hover{background:#3b2f61}button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}button:disabled{opacity:.55;cursor:not-allowed}

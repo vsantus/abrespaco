@@ -2,10 +2,12 @@
 
 Utilitário de desktop para Windows com visual de arcade 8-bit. Ele ajuda a encontrar arquivos e pastas pesadas, revisar artefatos de desenvolvimento e abrir o fluxo oficial de desinstalação do Windows. Funciona localmente, sem conta, servidor ou IA.
 
+O ícone do app e do instalador é uma vassoura 8-bit sobre fundo roxo.
+
 ## Instalar no Windows 10 ou 11 (x64)
 
 1. No repositório, abra **Actions → Build Windows** e escolha uma execução concluída com sucesso na branch `main`. É necessário estar conectado ao GitHub para baixar o artefato.
-2. Em **Artifacts**, baixe `abrespaco-windows-x64`, extraia o ZIP e execute **Abrespaco-Setup-0.3.1-x64.exe**.
+2. Em **Artifacts**, baixe `abrespaco-windows-x64`, extraia o ZIP e execute **Abrespaco-Setup-0.3.2-x64.exe**.
 3. Abra **Abrespaço** pelo menu Iniciar e escolha uma pasta de teste.
 
 Se recebeu o **ZIP portátil** separado, extraia a pasta inteira e abra **Abrespaco.exe** dentro dela. O ZIP portátil não instala nem cria atalho; não execute o EXE de dentro do arquivo compactado. Estas builds de desenvolvimento não têm assinatura própria do projeto. Se o Windows ou a política da empresa bloquear a execução, não desative a proteção. Você pode rodar pelo código abaixo para testar.
