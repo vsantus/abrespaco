@@ -6,11 +6,15 @@ O ícone do app e do instalador é uma pasta dourada com lupa verde-menta sobre 
 
 ## Instalar no Windows 10 ou 11 (x64)
 
-1. No repositório, abra **Actions → Build Windows** e escolha uma execução concluída com sucesso na branch `main`. É necessário estar conectado ao GitHub para baixar o artefato.
-2. Em **Artifacts**, baixe `abrespaco-windows-x64`, extraia o ZIP e execute **Abrespaco-Setup-0.3.4-x64.exe**.
-3. Abra **Abrespaço** pelo menu Iniciar e escolha uma pasta de teste.
+1. Abra [Releases](https://github.com/vsantus/abrespaco/releases/latest) e baixe o instalador `Abrespaco-Setup-0.3.5-x64.exe` em **Assets**.
+2. Execute o instalador e abra **Abrespaço** pelo menu Iniciar.
+3. Escolha uma pasta de teste.
+
+Para builds de teste, o ZIP também fica em **Actions → Build Windows → Artifacts → abrespaco-windows-x64**. O download de artefatos exige login no GitHub.
 
 Se recebeu o **ZIP portátil** separado, extraia a pasta inteira e abra **Abrespaco.exe** dentro dela. O ZIP portátil não instala nem cria atalho; não execute o EXE de dentro do arquivo compactado. Estas builds de desenvolvimento não têm assinatura própria do projeto. Se o Windows ou a política da empresa bloquear a execução, não desative a proteção. Você pode rodar pelo código abaixo para testar.
+
+**Atualizações:** no Windows x64, o app consulta as releases públicas do GitHub ao abrir e a cada 30 minutos enquanto estiver aberto. Só mostra **Update** se houver uma versão estável maior com instalador publicado. O clique pede confirmação, baixa o instalador, verifica o SHA-256 publicado e abre o assistente no Windows. Nada é instalado em silêncio.
 
 ## Rodar pelo código
 

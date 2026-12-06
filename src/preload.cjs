@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('abre', {
  scan:()=>ipcRenderer.invoke('ab:scan'),
+ checkUpdate:()=>ipcRenderer.invoke('ab:check-update'),
+ installUpdate:(version)=>ipcRenderer.invoke('ab:install-update',version),
  stop:()=>ipcRenderer.invoke('ab:stop'),
  reveal:(id)=>ipcRenderer.invoke('ab:reveal',id),
  trash:(id)=>ipcRenderer.invoke('ab:trash',id),

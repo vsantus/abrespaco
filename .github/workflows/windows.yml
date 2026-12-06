@@ -24,3 +24,41 @@ jobs:
           name: abrespaco-windows-x64
           path: release/Abrespaco-Setup-*-x64.exe
           if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: abrespaco-release-main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: abrespaco-windows-x64
+          path: release/
+      - name: Publicar instalador estável
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 0
+          tag="v$version"
+          name="Abrespaco-Setup-$version-x64.exe"
+          test -s "release/$name"
+          current="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Build superseded by another commit; skipping publication."
+            exit 0
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > existing-assets.txt 2>/dev/null; then
+            grep -Fxq -- "$name" existing-assets.txt
+            echo "$tag is already published."
+            exit 0
+          fi
+          gh release create "$tag" "release/$name" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Abrespaço $version" --generate-notes --latest

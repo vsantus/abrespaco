@@ -12,6 +12,8 @@ type Scan={root:string,entries:Item[],skipped:number,partial:boolean,cancelled:b
 type Installed={name:string,publisher:string,version:string};
 type SweepOperation='scan'|'diagnosis'|'cleanup';
 interface Bridge{
+ checkUpdate:()=>Promise<{version:string}|null>;
+ installUpdate:(version:string)=>Promise<'unavailable'|'cancelled'|'opened'>;
  scan:()=>Promise<Scan|null>; stop:()=>Promise<void>; reveal:(id:number)=>Promise<void>;
  trash:(id:number)=>Promise<boolean>; apps:()=>Promise<Installed[]>; settings:()=>Promise<void>;
  onOperationStarted:(cb:(op:SweepOperation)=>void)=>()=>void;
@@ -46,6 +48,24 @@ function App(){
  const [apps,setApps]=useState<Installed[]>([]),[appsLoaded,setAppsLoaded]=useState(false);
  const [note,setNote]=useState(''),[error,setError]=useState(false);
  const [sweep,setSweep]=useState<SweepOperation|null>(null);
+ const [update,setUpdate]=useState<{version:string}|null>(null);
+ const [installing,setInstalling]=useState(false);
+ useEffect(()=>{
+  let active=true,checking=false;
+  async function check(){
+   if(checking)return;
+   checking=true;
+   try{
+    const latest=await api.checkUpdate();
+    if(active)setUpdate(latest);
+   }catch{
+    if(active)setUpdate(null);
+   }finally{checking=false}
+  }
+  void check();
+  const timer=window.setInterval(()=>void check(),30*60_000);
+  return ()=>{active=false;window.clearInterval(timer)};
+ },[api]);
  useEffect(()=>api.onProgress(setProgress),[api]);
  useEffect(()=>api.onOperationStarted(setSweep),[api]);
  function diagnosisBusy(active:boolean){
@@ -54,6 +74,16 @@ function App(){
  }
  function tell(text:string,isError=false){setNote(text);setError(isError)}
  async function perform(fn:()=>Promise<void>){try{await fn()}catch(e){tell(errorText(e),true)}}
+ async function applyUpdate(){
+  if(!update||installing||busy||working)return;
+  setInstalling(true);tell('');
+  try{
+   const result=await api.installUpdate(update.version);
+   if(result==='opened')tell('Instalador aberto. Siga os passos no Windows para concluir.');
+   if(result==='unavailable'){setUpdate(null);tell('Essa versão não está mais disponível.')}
+  }catch(e){tell(errorText(e),true)}
+  finally{setInstalling(false)}
+ }
  async function analyze(){
   setBusy(true);setProgress(0);tell('');
   try {
@@ -88,10 +118,15 @@ function App(){
   }finally{setWorking(false);setSweep(null)}
  }
  return <main className={sweep?'is-sweeping':undefined}>
-  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.4</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
-   <button className="primary" onClick={()=>void analyze()} disabled={busy||working}>{busy?(sweep==='scan'?'Analisando…':'Escolhendo pasta…'):'Escolher pasta'}</button>
+  <header><div><div className="brand"><img src={appIcon} alt="" className="brand-icon"/> Abrespaço <small>V0.3.5</small></div><p>UTILITÁRIO DE DISCO <span className="accent">/</span> MODO LOCAL</p></div>
+   <div className="header-actions">
+    {update&&<button className="update-button" title={'Versão '+update.version+' disponível'} onClick={()=>void applyUpdate()} disabled={busy||working||installing}>
+     <span className="update-arrow" aria-hidden="true"/>{installing?'Preparando…':'Update'}
+    </button>}
+    <button className="primary" onClick={()=>void analyze()} disabled={busy||working||installing}>{busy?(sweep==='scan'?'Analisando…':'Escolhendo pasta…'):'Escolher pasta'}</button>
+   </div>
   </header>
-  <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
+  <nav aria-label="Áreas do aplicativo">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>void changeTab(t)} disabled={busy||working||installing}><span className="stage" aria-hidden="true">0{tabs.indexOf(t)+1}</span> {t}</button>)}</nav>
   <section>
    {sweep==='scan'&&<div className="notice" role="status">Varredura ativa · {number.format(progress)} itens encontrados. <button onClick={()=>void perform(()=>api.stop())}>Parar</button></div>}
    {sweep==='cleanup'&&<p className="notice" role="status">Movendo pasta para a Lixeira…</p>}
@@ -114,7 +149,7 @@ function App(){
       {tab==='Explorar'&&x.kind==='folder'?<button className="link" onClick={()=>{setFolder(x.id);setQuery('')}}>{x.name}</button>:<strong>{x.name}</strong>}
       <div className="muted">{x.rel}</div></div><span className="size">{bytes(x.bytes)}</span>
       <button disabled={busy||working} onClick={()=>void perform(()=>api.reveal(x.id))}>Explorer</button>
-      {tab==='Limpar'&&<button className="warn" disabled={busy||working||data.partial} onClick={()=>void trash(x.id)}>Mover pra Lixeira</button>}
+      {tab==='Limpar'&&<button className="warn" disabled={busy||working||installing||data.partial} onClick={()=>void trash(x.id)}>Mover pra Lixeira</button>}
      </div>)}{!rows.length&&<p>{tab==='Limpar'?'Nenhuma pasta elegível nessa análise.':'Nenhum item encontrado.'}</p>}
      </div>
      {rows.length>350&&<p className="muted">Mostrando os 350 maiores resultados. Navegue por pasta ou refine a busca.</p>}
